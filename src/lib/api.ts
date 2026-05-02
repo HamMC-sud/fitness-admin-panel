@@ -1,12 +1,55 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || "http://26.214.57.127:8000/api/v1";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://api.kovifitness.com/api/v1").replace(/\/+$/, "");
 const LOGIN_ENDPOINT = "/admin/login";
 const REFRESH_ENDPOINT = "/refresh-token";
 const TOKENS_STORAGE_KEY = "kovi_admin_tokens_v1";
+const IS_DEV = import.meta.env.DEV;
 
 export type Tokens = {
     accessToken: string;
     refreshToken: string;
 };
+
+export type YooKassaInitRequest = {
+    fio: string;
+    email: string;
+    tariff: string;
+    promocode?: string;
+    return_url: string;
+};
+
+export type YooKassaInitResponse = {
+    order_id: string;
+    payment_id?: string;
+    payment_status: string;
+    confirmation_url: string;
+    plan_code?: string;
+    tariff?: string;
+    amount: number;
+    currency: string;
+    discount_percent?: number | null;
+    promocode?: string | null;
+};
+
+export type YooKassaOrderResponse = {
+    order_id: string;
+    payment_status: string;
+    activated: boolean;
+    user_id?: string | null;
+    activated_at?: string | null;
+    activation_error?: string | null;
+};
+
+export class ApiRequestError extends Error {
+    status?: number;
+    details?: unknown;
+
+    constructor(message: string, status?: number, details?: unknown) {
+        super(message);
+        this.name = "ApiRequestError";
+        this.status = status;
+        this.details = details;
+    }
+}
 
 export type DashboardResponse = {
     users_total: number;
@@ -288,6 +331,56 @@ async function parseError(res: Response) {
         return data?.detail || data?.message || JSON.stringify(data);
     } catch {
         return await res.text().catch(() => "Request failed");
+    }
+}
+
+function logDevError(message: string, meta?: unknown) {
+    if (!IS_DEV) return;
+    console.error(message, meta);
+}
+
+async function parseJsonSafe<T>(res: Response): Promise<T | null> {
+    try {
+        return (await res.json()) as T;
+    } catch {
+        return null;
+    }
+}
+
+async function publicApiJson<T>(path: string, init?: RequestInit): Promise<T> {
+    const headers = new Headers(init?.headers ?? {});
+    if (!headers.has("Content-Type") && init?.body) {
+        headers.set("Content-Type", "application/json");
+    }
+
+    try {
+        const res = await fetch(resolveUrl(path), {
+            ...init,
+            headers,
+        });
+
+        if (!res.ok) {
+            const payload = await parseJsonSafe<{ detail?: string; message?: string }>(res);
+            const message =
+                payload?.detail ||
+                payload?.message ||
+                (await res.text().catch(() => "")) ||
+                `Ошибка запроса (${res.status})`;
+            throw new ApiRequestError(message, res.status, payload);
+        }
+
+        const data = await parseJsonSafe<T>(res);
+        if (!data) {
+            throw new ApiRequestError("Пустой ответ от сервера");
+        }
+        return data;
+    } catch (error) {
+        if (error instanceof ApiRequestError) {
+            logDevError("API request error", error);
+            throw error;
+        }
+        logDevError("Network error", error);
+        throw new ApiRequestError("Сетевая ошибка. Проверьте интернет и попробуйте снова.");
     }
 }
 
@@ -574,4 +667,17 @@ export async function getPromoActivations(params: { skip?: number; limit?: numbe
     if (typeof params.skip === "number") search.set("skip", String(params.skip));
     if (typeof params.limit === "number") search.set("limit", String(params.limit));
     return apiJson<PromoActivationsResponse>(`/admin/promocodes/activations${search.toString() ? `?${search.toString()}` : ""}`);
+}
+
+export async function initYooKassaSubscription(payload: YooKassaInitRequest) {
+    return publicApiJson<YooKassaInitResponse>("/subscription/web/yookassa/init", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function getYooKassaOrder(orderId: string) {
+    return publicApiJson<YooKassaOrderResponse>(`/subscription/web/yookassa/order/${encodeURIComponent(orderId)}`, {
+        method: "GET",
+    });
 }

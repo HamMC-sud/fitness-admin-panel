@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { HashRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "./components/layout/AppLayout";
 import { Dashboard } from "./pages/Dashboard";
 import { Users } from "./pages/Users";
 import { Content } from "./pages/Content";
 import { PromoCodes } from "./pages/PromoCodes";
 import { Exercises } from "./pages/Exercises";
+import { Privacy } from "./pages/Privacy";
+import { Terms } from "./pages/Terms";
 import { Login, type LoginResult } from "./pages/Login";
+import { Landing } from "./pages/Landing";
+import { Payments } from "./pages/Payments";
+import { PaymentSuccess } from "./pages/PaymentSuccess";
 import { clearTokens, getAdminMe, isAuthenticated as apiIsAuthenticated, login as apiLogin } from "./lib/api";
 
 // Toggle to bypass auth (for local demos). Keep false for real login.
@@ -88,22 +93,27 @@ function App() {
     };
 
     return (
-        <HashRouter>
+        <BrowserRouter>
             <Routes>
+                <Route path="/" element={<Landing />} />
+                <Route path="/payments" element={<Payments />} />
+                <Route path="/payments/success" element={<PaymentSuccess />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="/terms" element={<Terms />} />
                 <Route
                     path="/login"
                     element={
                         BYPASS_AUTH
-                            ? <Navigate to="/" replace />
+                            ? <Navigate to="/admin" replace />
                             : session && apiIsAuthenticated()
-                            ? <Navigate to="/" replace />
+                            ? <Navigate to="/admin" replace />
                             : <Login onLogin={handleLogin} />
                     }
                 />
 
                 <Route element={<RequireAuth isAuthenticated={BYPASS_AUTH || (Boolean(session) && apiIsAuthenticated())} />}>
                     <Route
-                        path="/"
+                        path="/admin"
                         element={
                             <AppLayout
                                 adminName={session?.username ?? "Admin"}
@@ -119,16 +129,16 @@ function App() {
                             path="exercises"
                             element={((session?.roles || []).map((x) => x.toLowerCase()).includes("support"))
                                 ? <Exercises />
-                                : <Navigate to="/" replace />}
+                                : <Navigate to="/admin" replace />}
                         />
                         <Route path="promos" element={<PromoCodes />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
+                        <Route path="*" element={<Navigate to="/admin" replace />} />
                     </Route>
                 </Route>
 
-                <Route path="*" element={<Navigate to={session ? "/" : "/login"} replace />} />
+                <Route path="*" element={<Navigate to={session ? "/admin" : "/"} replace />} />
             </Routes>
-        </HashRouter>
+        </BrowserRouter>
     )
 }
 

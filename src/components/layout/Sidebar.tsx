@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 const navigation = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard },
+    { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
     { name: "Users", href: "/users", icon: Users },
     { name: "Content", href: "/content", icon: Video },
     { name: "Promo Codes", href: "/promos", icon: Tag },
