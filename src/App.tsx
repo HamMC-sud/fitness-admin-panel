@@ -13,6 +13,7 @@ import { Landing } from "./pages/Landing";
 import { Payments } from "./pages/Payments";
 import { PaymentSuccess } from "./pages/PaymentSuccess";
 import { clearTokens, getAdminMe, isAuthenticated as apiIsAuthenticated, login as apiLogin } from "./lib/api";
+import PrivacyFitness from "./pages/PrivacyFitness";
 
 // Toggle to bypass auth (for local demos). Keep false for real login.
 const BYPASS_AUTH = false;
@@ -99,6 +100,7 @@ function App() {
                 <Route path="/payments" element={<Payments />} />
                 <Route path="/payments/success" element={<PaymentSuccess />} />
                 <Route path="/privacy" element={<Privacy />} />
+                <Route path="/privacy-fitness" element={<PrivacyFitness />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route
                     path="/login"
